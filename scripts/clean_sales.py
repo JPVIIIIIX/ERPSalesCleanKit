@@ -590,6 +590,8 @@ def main():
     parser.add_argument('--fiscal-start-month', type=int, default=7, choices=range(1, 13))
     parser.add_argument('--reversal-column', help='经业务验证的冲销标记字段')
     parser.add_argument('--reversal-value', help='经业务验证的冲销标记值')
+    parser.add_argument('--with-material-scheme', action='store_true',
+                        help='显式启用物料方案核查或写入联动公式')
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument('--base', help='读取该 Base 的渠道映射表，并写入同一个 Base')
     target.add_argument('--mapping-base', help='仅从该 Base 读取渠道映射表并核查 Excel')
@@ -618,10 +620,12 @@ def main():
     print(encode({'财年明细': {k: len(v) for k, v in detail.items()},
                   '抵消': offset_audit, '清洗': quality, '未映射来源种类': len(unmapped),
                   '渠道明细': Counter(r['渠道大类'] for rows in detail.values() for r in rows)}), flush=True)
-    material_tables = [t for t in tables if t['name'] in MATERIAL_MAP_NAMES]
+    material_tables = [t for t in tables if t['name'] in MATERIAL_MAP_NAMES] if args.with_material_scheme else []
     if len(material_tables) > 1:
         raise ValueError('检测到两张物料方案映射表，请确认唯一规则来源')
     material_mapping = material_tables[0] if material_tables and MATERIAL_CODE in columns else None
+    if args.with_material_scheme and not material_mapping:
+        raise ValueError('启用物料方案需要 ERP 物料编码列和目标 Base 的物料方案映射表')
     classification_rules, series_rules = False, False
     audit = None
     if args.mapping_base:
